@@ -1,0 +1,156 @@
+-- Infinite Teleport LocalScript (paste into StarterPlayerScripts)
+-- UI language: English
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+
+-- Target position from your screenshot:
+local TARGET_POS = Vector3.new(679.289001, 19.4636059, -5.50906277)
+
+-- State
+local teleportEnabled = false
+local teleportInterval = 1 -- seconds (default)
+
+-- Helper: safely get HumanoidRootPart
+local function getHRP(character)
+    if not character then return nil end
+    return character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Torso") or character:FindFirstChild("UpperTorso")
+end
+
+-- Create simple GUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "InfiniteTeleportGUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Name = "MainFrame"
+frame.Size = UDim2.new(0, 280, 0, 120)
+frame.Position = UDim2.new(0.5, -140, 0.1, 0)
+frame.BackgroundTransparency = 0.15
+frame.BackgroundColor3 = Color3.fromRGB(30,30,30)
+frame.BorderSizePixel = 0
+frame.Parent = screenGui
+frame.Active = true
+frame.Draggable = true
+
+local title = Instance.new("TextLabel")
+title.Parent = frame
+title.Size = UDim2.new(1, 0, 0, 30)
+title.BackgroundTransparency = 1
+title.Text = "Infinite Teleport"
+title.Font = Enum.Font.SourceSansBold
+title.TextSize = 18
+title.TextColor3 = Color3.fromRGB(255,255,255)
+
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Parent = frame
+toggleBtn.Size = UDim2.new(0.5, -10, 0, 36)
+toggleBtn.Position = UDim2.new(0, 8, 0, 40)
+toggleBtn.Text = "Enable"
+toggleBtn.Font = Enum.Font.SourceSans
+toggleBtn.TextSize = 16
+toggleBtn.BackgroundColor3 = Color3.fromRGB(50,50,50)
+toggleBtn.BorderSizePixel = 0
+
+local labelInterval = Instance.new("TextLabel")
+labelInterval.Parent = frame
+labelInterval.Size = UDim2.new(0.5, -10, 0, 18)
+labelInterval.Position = UDim2.new(0, 8, 0, 84)
+labelInterval.BackgroundTransparency = 1
+labelInterval.Text = "Interval (s):"
+labelInterval.Font = Enum.Font.SourceSans
+labelInterval.TextSize = 14
+labelInterval.TextColor3 = Color3.fromRGB(200,200,200)
+labelInterval.TextXAlignment = Enum.TextXAlignment.Left
+
+local intervalBox = Instance.new("TextBox")
+intervalBox.Parent = frame
+intervalBox.Size = UDim2.new(0.35, -6, 0, 22)
+intervalBox.Position = UDim2.new(0.5, -6, 0, 80)
+intervalBox.Text = tostring(teleportInterval)
+intervalBox.Font = Enum.Font.SourceSans
+intervalBox.PlaceholderText = "seconds"
+intervalBox.ClearTextOnFocus = false
+intervalBox.TextSize = 14
+intervalBox.BackgroundColor3 = Color3.fromRGB(40,40,40)
+intervalBox.BorderSizePixel = 0
+intervalBox.TextColor3 = Color3.fromRGB(255,255,255)
+
+local info = Instance.new("TextLabel")
+info.Parent = frame
+info.Size = UDim2.new(1, -16, 0, 16)
+info.Position = UDim2.new(0, 8, 0, 64)
+info.BackgroundTransparency = 1
+info.Text = "Target: 679.289, 19.4636, -5.509"
+info.Font = Enum.Font.SourceSans
+info.TextSize = 12
+info.TextColor3 = Color3.fromRGB(170,170,170)
+info.TextXAlignment = Enum.TextXAlignment.Left
+
+-- Toggle behavior
+toggleBtn.MouseButton1Click:Connect(function()
+    teleportEnabled = not teleportEnabled
+    toggleBtn.Text = teleportEnabled and "Disable" or "Enable"
+    toggleBtn.BackgroundColor3 = teleportEnabled and Color3.fromRGB(65,100,65) or Color3.fromRGB(50,50,50)
+end)
+
+-- Update interval when user changes the TextBox
+intervalBox.FocusLost:Connect(function(enterPressed)
+    local v = tonumber(intervalBox.Text)
+    if v and v > 0 then
+        teleportInterval = v
+        intervalBox.Text = tostring(v)
+    else
+        -- reset to previous valid value
+        intervalBox.Text = tostring(teleportInterval)
+    end
+end)
+
+-- Infinite teleport loop (runs in coroutine)
+spawn(function()
+    while true do
+        -- only attempt teleport if enabled
+        if teleportEnabled then
+            local char = player.Character or player.CharacterAdded:Wait()
+            local hrp = getHRP(char)
+            if hrp then
+                -- Use CFrame to avoid physics jitter; keep rotation untouched
+                -- If you want a specific orientation, replace CFrame.new(TARGET_POS) with desired CFrame.
+                pcall(function()
+                    hrp.CFrame = CFrame.new(TARGET_POS)
+                end)
+            end
+        end
+        task.wait(teleportInterval or 1)
+    end
+end)
+
+-- Keep working after respawn: re-enable automatically if it was enabled
+player.CharacterAdded:Connect(function(char)
+    -- small delay to allow HRP to exist
+    task.wait(0.2)
+    if teleportEnabled then
+        local hrp = getHRP(char)
+        if hrp then
+            pcall(function() hrp.CFrame = CFrame.new(TARGET_POS) end)
+        end
+    end
+end)
+
+-- Optional: Keybind to toggle (P)
+local UserInputService = game:GetService("UserInputService")
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.UserInputType == Enum.UserInputType.Keyboard then
+        if input.KeyCode == Enum.KeyCode.P then
+            teleportEnabled = not teleportEnabled
+            toggleBtn.Text = teleportEnabled and "Disable" or "Enable"
+            toggleBtn.BackgroundColor3 = teleportEnabled and Color3.fromRGB(65,100,65) or Color3.fromRGB(50,50,50)
+        end
+    end
+end)
+
+-- Finish
+print("Infinite Teleport GUI loaded. Press P to toggle or use the button.")
